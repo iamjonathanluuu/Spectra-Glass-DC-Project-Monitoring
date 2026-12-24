@@ -1247,6 +1247,25 @@
     </div>
   </div>
 
+  <!-- MODAL: DELETE ITEM CONFIRMATION -->
+  <div id="deleteConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h3 id="deleteConfirmTitle" class="text-sm font-bold text-slate-900">Delete Record?</h3>
+          <p id="deleteConfirmDesc" class="text-xs text-slate-500 mt-1">This record will be permanently removed from the system.</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" data-close-modal="deleteConfirmModal" class="px-3.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+        <button id="confirmDeleteBtn" type="button" class="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Yes, Delete</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-xs w-full pointer-events-none"></div>
 
@@ -1804,10 +1823,11 @@
               <div class="text-xs text-slate-700">${escapeHtml(d.dueDate)}</div>
               <div>${slaBadge(d.dueDate, d.status)}</div>
             </td>
-            <td class="py-3 px-3 text-right whitespace-nowrap">
+            <td class="py-3 px-3 text-right whitespace-nowrap space-x-1">
               <button type="button" data-open-doc="${escapeHtml(d.id)}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-sky-300 hover:bg-sky-50 text-xs font-semibold text-slate-700 hover:text-sky-700">
                 Inspect
               </button>
+              ${activeRole !== 'Viewer' ? `<button type="button" data-delete-item="doc:${escapeHtml(d.id)}" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50/60 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs font-semibold text-rose-700 transition-colors" title="Delete document">Delete</button>` : ''}
             </td>
           </tr>
         `).join('');
@@ -2004,6 +2024,7 @@
                           <td class="px-4 py-3.5 whitespace-nowrap text-right space-x-1.5">
                             ${!isViewer ? `<button type="button" data-edit-project="${escapeHtml(p.id)}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-sky-300 hover:bg-sky-50 text-xs font-semibold text-slate-700">Edit</button>` : ''}
                             <button type="button" data-filter-to-docs="${escapeHtml(p.id)}" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-sky-50 text-xs font-semibold text-slate-700 hover:text-sky-700">Docs (${pDocs.length})</button>
+                            ${!isViewer ? `<button type="button" data-delete-item="project:${escapeHtml(p.id)}" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs font-semibold text-rose-700 transition-colors" title="Delete project">Delete</button>` : ''}
                           </td>
                         </tr>
                       `;
@@ -2070,6 +2091,7 @@
                   <button type="button" data-filter-to-docs="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-sky-700 text-white text-xs font-semibold transition-colors">
                     Docs (${pDocs.length})
                   </button>
+                  ${!isViewer ? `<button type="button" data-delete-item="project:${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs font-semibold text-rose-700 transition-colors" title="Delete project">Delete</button>` : ''}
                 </div>
               </div>
 
@@ -2271,11 +2293,12 @@
                   ${isPaid ? 'Paid' : 'Unpaid'}
                 </span>
               </td>
-              <td class="py-3 px-4 text-right whitespace-nowrap">
+              <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
                 ${!isViewer ? `
-                  <button type="button" data-toggle-paid="${escapeHtml(inv.id)}" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${isPaid ? 'border-slate-200 text-slate-600 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'}">
+                  <button type="button" data-toggle-paid="${escapeHtml(inv.id)}" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${isPaid ? 'border-slate-200 text-slate-600 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'}">
                     ${isPaid ? 'Mark Unpaid' : 'Mark as Paid'}
                   </button>
+                  <button type="button" data-delete-item="invoice:${escapeHtml(inv.id)}" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs font-semibold text-rose-700 transition-colors" title="Delete invoice">Delete</button>
                 ` : '<span class="text-xs text-slate-400">Read-Only</span>'}
               </td>
             </tr>
@@ -2305,7 +2328,8 @@
                 ${t.docCodes.map((c) => `<span class="px-2 py-0.5 rounded bg-white border border-slate-200 font-mono text-[11px] text-slate-700">${escapeHtml(c)}</span>`).join('')}
               </div>
             </div>
-            <div class="pt-1 flex justify-end">
+            <div class="pt-1 flex items-center justify-end gap-2">
+              ${activeRole !== 'Viewer' ? `<button type="button" data-delete-item="transmittal:${escapeHtml(t.id)}" class="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs font-semibold text-rose-700 transition-colors" title="Delete transmittal">Delete</button>` : ''}
               <button type="button" data-open-trn-sheet="${escapeHtml(t.id)}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">
                 <i data-lucide="printer" class="w-3.5 h-3.5"></i>
                 <span>View / Print Official Sheet</span>
@@ -2425,8 +2449,11 @@
               <td class="py-3 px-4 whitespace-nowrap">
                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${isPending ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}">${escapeHtml(c.status)}</span>
               </td>
-              <td class="py-3 px-4 text-right whitespace-nowrap">
-                ${!isViewer ? `<button type="button" data-toggle-corr="${escapeHtml(c.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${isPending ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}">${isPending ? 'Mark Replied' : 'Reopen'}</button>` : '<span class="text-xs text-slate-400">Read-Only</span>'}
+              <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+                ${!isViewer ? `
+                  <button type="button" data-toggle-corr="${escapeHtml(c.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${isPending ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}">${isPending ? 'Mark Replied' : 'Reopen'}</button>
+                  <button type="button" data-delete-item="correspondence:${escapeHtml(c.id)}" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs font-semibold text-rose-700 transition-colors" title="Delete correspondence">Delete</button>
+                ` : '<span class="text-xs text-slate-400">Read-Only</span>'}
               </td>
             </tr>
           `;
@@ -2461,7 +2488,10 @@
                 <p class="text-[11px] font-mono text-slate-500 mt-0.5">Ref: ${escapeHtml(c.refNo)} · Expiry: <strong>${escapeHtml(c.expiryDate)}</strong></p>
               </div>
               ${!isViewer ? `
-                <div class="pt-2 border-t border-slate-100 flex justify-end">
+                <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                  <button type="button" data-delete-item="cert:${escapeHtml(c.id)}" class="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs font-semibold text-rose-700 transition-colors" title="Remove certificate">
+                    Delete
+                  </button>
                   <button type="button" data-renew-cert="${escapeHtml(c.id)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
                     Renew (+1 Year)
                   </button>
@@ -2817,7 +2847,124 @@
       });
 
       // Delegated clicks & changes
+      let pendingDelete = null;
+
+      function openDeleteConfirm(type, id) {
+        let title = 'Delete Record?';
+        let desc = 'This item will be permanently removed.';
+        if (type === 'doc') {
+          const d = state.documents.find((x) => x.id === id);
+          if (!d) return;
+          title = `Delete Document ${d.code}?`;
+          desc = `"${d.title}" (${d.rev}) will be permanently removed from the Master Document Register.`;
+        } else if (type === 'project') {
+          const p = state.projects.find((x) => x.id === id);
+          if (!p) return;
+          const linkedDocs = state.documents.filter((d) => d.projectId === id).length;
+          const linkedInvs = state.invoices.filter((i) => i.projectId === id).length;
+          title = `Delete Project ${p.id}?`;
+          desc = `"${p.name}" and its linked records (${linkedDocs} doc${linkedDocs === 1 ? '' : 's'}, ${linkedInvs} invoice${linkedInvs === 1 ? '' : 's'}) will be permanently removed.`;
+        } else if (type === 'invoice') {
+          const inv = state.invoices.find((x) => x.id === id);
+          if (!inv) return;
+          title = `Delete Invoice ${inv.id}?`;
+          desc = `${formatQAR(inv.amount)} (${inv.desc}) will be permanently removed from Billing.`;
+        } else if (type === 'transmittal') {
+          const trn = state.transmittals.find((x) => x.id === id);
+          if (!trn) return;
+          title = `Delete Transmittal ${trn.id}?`;
+          desc = `Transmittal to "${trn.recipient}" will be removed from the Transmittal Log.`;
+        } else if (type === 'correspondence') {
+          const c = state.correspondence.find((x) => x.id === id);
+          if (!c) return;
+          title = `Delete Correspondence ${c.id}?`;
+          desc = `"${c.subject}" (${c.direction}) will be permanently removed.`;
+        } else if (type === 'cert') {
+          const c = state.certificates.find((x) => x.id === id);
+          if (!c) return;
+          title = `Remove Certificate / Pass?`;
+          desc = `"${c.title}" (${c.refNo}) will be permanently removed from Certs & Expiry.`;
+        } else {
+          return;
+        }
+        pendingDelete = { type, id };
+        document.getElementById('deleteConfirmTitle').textContent = title;
+        document.getElementById('deleteConfirmDesc').textContent = desc;
+        openModal('deleteConfirmModal');
+      }
+
+      document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+        if (!pendingDelete || activeRole === 'Viewer') return;
+        const { type, id } = pendingDelete;
+        let msg = 'Record deleted';
+        if (type === 'doc') {
+          const d = state.documents.find((x) => x.id === id);
+          state.documents = state.documents.filter((x) => x.id !== id);
+          selectedDocIds.delete(id);
+          updateTransmittalSelectionBtn();
+          if (d) {
+            addAudit(`Deleted document ${d.code} (${d.title}).`);
+            msg = `Deleted document ${d.code}`;
+          }
+        } else if (type === 'project') {
+          const p = state.projects.find((x) => x.id === id);
+          state.projects = state.projects.filter((x) => x.id !== id);
+          state.documents = state.documents.filter((d) => d.projectId !== id);
+          state.invoices = state.invoices.filter((i) => i.projectId !== id);
+          state.correspondence = state.correspondence.filter((c) => c.projectId !== id);
+          if (selectedProjectFilter === id) selectedProjectFilter = 'ALL';
+          if (p) {
+            addAudit(`Deleted glass project ${p.id} (${p.name}) and linked records.`);
+            msg = `Deleted project ${p.id}`;
+          }
+        } else if (type === 'invoice') {
+          const inv = state.invoices.find((x) => x.id === id);
+          state.invoices = state.invoices.filter((x) => x.id !== id);
+          if (inv) {
+            addAudit(`Deleted invoice ${inv.id} (${formatQAR(inv.amount)}).`);
+            msg = `Deleted invoice ${inv.id}`;
+          }
+        } else if (type === 'transmittal') {
+          const trn = state.transmittals.find((x) => x.id === id);
+          state.transmittals = state.transmittals.filter((x) => x.id !== id);
+          if (trn) {
+            addAudit(`Deleted transmittal ${trn.id} (${trn.recipient}).`);
+            msg = `Deleted transmittal ${trn.id}`;
+          }
+        } else if (type === 'correspondence') {
+          const c = state.correspondence.find((x) => x.id === id);
+          state.correspondence = state.correspondence.filter((x) => x.id !== id);
+          if (c) {
+            addAudit(`Deleted correspondence ${c.id} (${c.subject}).`);
+            msg = `Deleted correspondence ${c.id}`;
+          }
+        } else if (type === 'cert') {
+          const c = state.certificates.find((x) => x.id === id);
+          state.certificates = state.certificates.filter((x) => x.id !== id);
+          if (c) {
+            addAudit(`Removed certificate/pass "${c.title}" (${c.refNo}).`);
+            msg = `Removed ${c.title}`;
+          }
+        }
+        pendingDelete = null;
+        closeModal('deleteConfirmModal');
+        saveState();
+        renderAll();
+        showToast(msg, 'info');
+      });
+
       document.addEventListener('click', (e) => {
+        const delBtn = e.target.closest('[data-delete-item]');
+        if (delBtn && activeRole !== 'Viewer') {
+          const idx = delBtn.dataset.deleteItem.indexOf(':');
+          if (idx > 0) {
+            const type = delBtn.dataset.deleteItem.slice(0, idx);
+            const id = delBtn.dataset.deleteItem.slice(idx + 1);
+            openDeleteConfirm(type, id);
+          }
+          return;
+        }
+
         const docBtn = e.target.closest('[data-open-doc]');
         if (docBtn) { openDocDetail(docBtn.dataset.openDoc); return; }
 
