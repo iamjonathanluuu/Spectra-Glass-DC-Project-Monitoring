@@ -140,12 +140,23 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-          <!-- Global Project Filter -->
-          <div class="hidden xl:flex items-center gap-1.5">
-            <label for="globalProjectFilter" class="text-xs font-medium text-slate-500">Project:</label>
-            <select id="globalProjectFilter" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 max-w-[200px] focus:outline-none focus:ring-2 focus:ring-sky-500">
+          <!-- Global Search Bar (Projects, Invoices, ERP Quotation Ref & Docs) -->
+          <div id="globalProjectPickerWrap" class="hidden lg:flex items-center gap-2 relative">
+            <select id="globalProjectFilter" class="hidden" aria-hidden="true" tabindex="-1">
               <option value="ALL">All Glass Projects</option>
             </select>
+            <span id="activeScopeChip" class="hidden items-center gap-1 px-2 py-1 rounded-lg bg-sky-100 text-sky-900 border border-sky-200 text-[11px] font-bold shrink-0">
+              <span id="activeScopeChipText"></span>
+              <button id="clearActiveScopeBtn" type="button" class="text-sky-700 hover:text-rose-600 font-extrabold leading-none ml-0.5" title="Show all projects">&times;</button>
+            </span>
+            <div class="relative w-[270px] xl:w-[310px]">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-sky-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="globalProjectSearchInput" type="text" autocomplete="off" placeholder="Search Project No., Invoice No., ERP Ref..." class="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 rounded-lg text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-colors" />
+              <button id="clearGlobalProjSearchBtn" type="button" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-sm font-bold leading-none" aria-label="Clear search">&times;</button>
+            </div>
+            <div id="globalProjectMenu" class="hidden absolute right-0 top-full mt-1.5 w-[380px] bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
+              <div id="globalProjectOptions" class="max-h-96 overflow-y-auto scrollbar-thin divide-y divide-slate-100 p-1.5"></div>
+            </div>
           </div>
 
           <!-- Role Switcher (RBAC Preview) -->
@@ -168,12 +179,16 @@
         </div>
       </header>
 
-      <!-- Compact Project Filter Bar (Mobile/Tablet) -->
-      <div class="xl:hidden bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-2 no-print">
-        <span class="text-xs font-medium text-slate-500">Filter Project:</span>
-        <select id="mobileProjectFilter" class="flex-1 max-w-[260px] text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700">
+      <!-- Compact Global Search Bar (Mobile/Tablet) -->
+      <div class="lg:hidden bg-white border-b border-slate-200 px-4 py-2 flex items-center gap-2 no-print">
+        <select id="mobileProjectFilter" class="hidden" aria-hidden="true" tabindex="-1">
           <option value="ALL">All Glass Projects</option>
         </select>
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-sky-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="mobileGlobalSearchInput" type="text" placeholder="Search Project No., Invoice No., ERP Ref..." class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <button id="mobileClearScopeBtn" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-sky-100 text-sky-900 text-xs font-bold shrink-0">All &times;</button>
       </div>
 
       <!-- Read-Only Banner -->
@@ -1580,14 +1595,124 @@
         return state.invoices.filter((i) => selectedProjectFilter === 'ALL' || i.projectId === selectedProjectFilter);
       }
 
+      function renderGlobalProjectMenuOptions() {
+        const listEl = document.getElementById('globalProjectOptions');
+        const searchEl = document.getElementById('globalProjectSearchInput');
+        const chip = document.getElementById('activeScopeChip');
+        const chipText = document.getElementById('activeScopeChipText');
+        const mobClear = document.getElementById('mobileClearScopeBtn');
+
+        if (chip && chipText) {
+          if (selectedProjectFilter === 'ALL') {
+            chip.classList.add('hidden');
+            chip.classList.remove('inline-flex');
+            if (mobClear) mobClear.classList.add('hidden');
+          } else {
+            chipText.textContent = selectedProjectFilter;
+            chip.classList.remove('hidden');
+            chip.classList.add('inline-flex');
+            if (mobClear) {
+              mobClear.textContent = `${selectedProjectFilter} ×`;
+              mobClear.classList.remove('hidden');
+            }
+          }
+        }
+        if (!listEl) return;
+
+        const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+        const projMatches = state.projects.filter((p) => {
+          if (!q) return true;
+          return `${p.id} ${p.quotationRef || ''} ${p.name} ${p.client} ${p.manager}`.toLowerCase().includes(q);
+        });
+        const invMatches = q ? state.invoices.filter((inv) => {
+          const qRef = getProjectQuotationRef(inv.projectId);
+          return `${inv.id} ${inv.projectId} ${qRef} ${inv.desc} ${inv.status}`.toLowerCase().includes(q);
+        }) : [];
+        const docMatches = q ? state.documents.filter((d) => {
+          const qRef = getProjectQuotationRef(d.projectId);
+          return `${d.code} ${d.projectId} ${qRef} ${d.title} ${d.owner}`.toLowerCase().includes(q);
+        }) : [];
+
+        let html = '';
+        if (selectedProjectFilter !== 'ALL' && !q) {
+          html += `
+            <button type="button" data-pick-global-project="ALL" class="w-full text-left px-3 py-2 rounded-lg flex items-center justify-between gap-2 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 mb-1">
+              <span>Show All Glass Projects (${state.projects.length})</span>
+              <span>Reset</span>
+            </button>
+          `;
+        }
+
+        // Group 1: Projects
+        if (projMatches.length > 0) {
+          html += `<div class="px-2.5 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Glass Projects (${projMatches.length})</div>`;
+          html += projMatches.slice(0, 8).map((p) => {
+            const isSel = selectedProjectFilter === p.id;
+            return `
+              <button type="button" data-pick-global-project="${escapeHtml(p.id)}" class="w-full text-left px-3 py-2 rounded-lg flex items-start justify-between gap-2 transition-colors ${isSel ? 'bg-sky-50' : 'hover:bg-slate-50'}">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-mono text-[11px] font-bold text-sky-700">${escapeHtml(p.id)}</span>
+                    <span class="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">${escapeHtml(p.quotationRef || 'ERP-QTN-PENDING')}</span>
+                  </div>
+                  <div class="text-xs font-semibold text-slate-900 truncate mt-0.5">${escapeHtml(p.name)}</div>
+                  <div class="text-[11px] text-slate-500 truncate">${escapeHtml(p.client)}</div>
+                </div>
+                ${isSel ? '<span class="text-sky-600 font-bold text-xs shrink-0 mt-0.5">&#10003;</span>' : '<span class="text-[10px] font-semibold text-slate-400 shrink-0 mt-1">Filter &rarr;</span>'}
+              </button>
+            `;
+          }).join('');
+        }
+
+        // Group 2: Invoices
+        if (invMatches.length > 0) {
+          html += `<div class="px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Invoices / Billing (${invMatches.length})</div>`;
+          html += invMatches.slice(0, 6).map((inv) => {
+            const isPaid = inv.status === 'Paid';
+            return `
+              <button type="button" data-jump-invoice="${escapeHtml(inv.id)}" data-jump-project="${escapeHtml(inv.projectId)}" class="w-full text-left px-3 py-2 rounded-lg flex items-start justify-between gap-2 hover:bg-slate-50 transition-colors">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-mono text-[11px] font-bold text-slate-900">${escapeHtml(inv.id)}</span>
+                    <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${isPaid ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${escapeHtml(inv.status)}</span>
+                    <span class="font-mono text-[10px] text-sky-700 font-semibold">${escapeHtml(inv.projectId)}</span>
+                  </div>
+                  <div class="text-xs text-slate-700 truncate mt-0.5">${escapeHtml(inv.desc)}</div>
+                </div>
+                <span class="text-xs font-bold text-slate-900 shrink-0">${formatQAR(inv.amount)}</span>
+              </button>
+            `;
+          }).join('');
+        }
+
+        // Group 3: Documents
+        if (docMatches.length > 0) {
+          html += `<div class="px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Documents (${docMatches.length})</div>`;
+          html += docMatches.slice(0, 5).map((d) => `
+            <button type="button" data-jump-doc="${escapeHtml(d.id)}" class="w-full text-left px-3 py-2 rounded-lg flex items-start justify-between gap-2 hover:bg-slate-50 transition-colors">
+              <div class="min-w-0">
+                <div class="font-mono text-[11px] font-bold text-sky-700">${escapeHtml(d.code)}</div>
+                <div class="text-xs text-slate-800 truncate">${escapeHtml(d.title)}</div>
+              </div>
+              <span class="text-[10px] font-semibold text-slate-400 shrink-0 mt-1">Inspect &rarr;</span>
+            </button>
+          `).join('');
+        }
+
+        if (!html) {
+          html = `<div class="px-4 py-6 text-center text-xs text-slate-400">No project, invoice, ERP ref, or document matches "<strong>${escapeHtml(q)}</strong>".</div>`;
+        }
+        listEl.innerHTML = html;
+      }
       function syncProjectDropdowns() {
         const opts = `<option value="ALL">All Glass Projects (${state.projects.length})</option>` +
-          state.projects.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.id)} — ${escapeHtml(p.name)}</option>`).join('');
+          state.projects.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.id)} [${escapeHtml(p.quotationRef || 'ERP')}] — ${escapeHtml(p.name)}</option>`).join('');
         ['globalProjectFilter', 'mobileProjectFilter'].forEach((id) => {
           const el = document.getElementById(id);
           el.innerHTML = opts;
           el.value = selectedProjectFilter;
         });
+        renderGlobalProjectMenuOptions();
 
         const projOnlyOpts = state.projects.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.id)} — ${escapeHtml(p.name)}</option>`).join('');
         document.getElementById('newDocProject').innerHTML = projOnlyOpts;
@@ -2901,6 +3026,124 @@
 
       document.querySelectorAll('.nav-item').forEach((btn) => {
         btn.addEventListener('click', () => switchView(btn.dataset.view));
+      });
+
+      function closeGlobalProjectMenu() {
+        const menu = document.getElementById('globalProjectMenu');
+        if (menu) menu.classList.add('hidden');
+      }
+
+      function openGlobalProjectMenu() {
+        const menu = document.getElementById('globalProjectMenu');
+        if (!menu) return;
+        renderGlobalProjectMenuOptions();
+        menu.classList.remove('hidden');
+      }
+
+      document.getElementById('globalProjectSearchInput').addEventListener('focus', openGlobalProjectMenu);
+      document.getElementById('globalProjectSearchInput').addEventListener('input', (e) => {
+        const clr = document.getElementById('clearGlobalProjSearchBtn');
+        if (clr) clr.classList.toggle('hidden', !e.target.value);
+        openGlobalProjectMenu();
+      });
+
+      document.getElementById('clearGlobalProjSearchBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const inp = document.getElementById('globalProjectSearchInput');
+        if (inp) { inp.value = ''; inp.focus(); }
+        document.getElementById('clearGlobalProjSearchBtn').classList.add('hidden');
+        renderGlobalProjectMenuOptions();
+      });
+
+      document.getElementById('clearActiveScopeBtn').addEventListener('click', () => {
+        selectedProjectFilter = 'ALL';
+        renderAll();
+        showToast('Showing all glass projects', 'info');
+      });
+
+      document.getElementById('mobileClearScopeBtn').addEventListener('click', () => {
+        selectedProjectFilter = 'ALL';
+        const mIn = document.getElementById('mobileGlobalSearchInput');
+        if (mIn) mIn.value = '';
+        renderAll();
+        showToast('Showing all glass projects', 'info');
+      });
+
+      document.getElementById('mobileGlobalSearchInput').addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const q = e.target.value.trim().toLowerCase();
+        if (!q) {
+          selectedProjectFilter = 'ALL';
+          renderAll();
+          return;
+        }
+        const inv = state.invoices.find((i) => i.id.toLowerCase().includes(q));
+        if (inv) {
+          selectedProjectFilter = inv.projectId;
+          switchView('payments');
+          showToast(`Found invoice ${inv.id} (${inv.projectId})`, 'info');
+          return;
+        }
+        const proj = state.projects.find((p) => `${p.id} ${p.quotationRef || ''} ${p.name} ${p.client}`.toLowerCase().includes(q));
+        if (proj) {
+          selectedProjectFilter = proj.id;
+          renderAll();
+          showToast(`Filtered to ${proj.id}`, 'info');
+          return;
+        }
+        const doc = state.documents.find((d) => `${d.code} ${d.title}`.toLowerCase().includes(q));
+        if (doc) {
+          openDocDetail(doc.id);
+          return;
+        }
+        showToast(`No project, invoice, or document matched "${e.target.value.trim()}"`, 'error');
+      });
+
+      document.getElementById('globalProjectOptions').addEventListener('click', (e) => {
+        const projOpt = e.target.closest('[data-pick-global-project]');
+        if (projOpt) {
+          selectedProjectFilter = projOpt.dataset.pickGlobalProject;
+          const inp = document.getElementById('globalProjectSearchInput');
+          if (inp) inp.value = '';
+          document.getElementById('clearGlobalProjSearchBtn').classList.add('hidden');
+          closeGlobalProjectMenu();
+          renderAll();
+          showToast(selectedProjectFilter === 'ALL' ? 'Showing all glass projects' : `Filtered to ${selectedProjectFilter}`, 'info');
+          return;
+        }
+        const invOpt = e.target.closest('[data-jump-invoice]');
+        if (invOpt) {
+          selectedProjectFilter = invOpt.dataset.jumpProject;
+          const invId = invOpt.dataset.jumpInvoice;
+          const inp = document.getElementById('globalProjectSearchInput');
+          if (inp) inp.value = '';
+          document.getElementById('clearGlobalProjSearchBtn').classList.add('hidden');
+          closeGlobalProjectMenu();
+          switchView('payments');
+          showToast(`Opened Billing for ${invId} (${selectedProjectFilter})`, 'info');
+          return;
+        }
+        const docOpt = e.target.closest('[data-jump-doc]');
+        if (docOpt) {
+          const docId = docOpt.dataset.jumpDoc;
+          const inp = document.getElementById('globalProjectSearchInput');
+          if (inp) inp.value = '';
+          document.getElementById('clearGlobalProjSearchBtn').classList.add('hidden');
+          closeGlobalProjectMenu();
+          openDocDetail(docId);
+          return;
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#globalProjectPickerWrap')) {
+          closeGlobalProjectMenu();
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeGlobalProjectMenu();
       });
 
       document.getElementById('globalProjectFilter').addEventListener('change', (e) => {
